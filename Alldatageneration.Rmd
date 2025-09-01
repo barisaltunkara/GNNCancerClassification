@@ -1,0 +1,106 @@
+---
+title: "VeriBirlestirme"
+author: "BarisAltunkara"
+date: "2024-05-17"
+output: html_document
+---
+
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+```
+
+```{r}
+data <- read.csv("Data/Transformed_GNN_GSE131418_Consortium.csv")
+```
+
+```{r}
+data <- dplyr::select(data, -c("X"))
+```
+
+```{r}
+columns <- colnames(data)
+```
+
+```{r}
+data1 <- read.csv("Data/Transformed_GNN_GSE263588.csv")
+```
+
+```{r}
+data1 <- dplyr::select(data1, -c("X"))
+data1 <- dplyr::select(data1, columns)
+```
+
+```{r}
+all(colnames(data) == colnames(data1))
+```
+
+```{r}
+FPKMmultiplier <- c(891, 1050, 300, 630, 45, 60, 135, 117, 375, 750, 1200, 54,
+                    180, 111, 195, 126, 150, 990, 36, 324, 435, 90, 48, 285,
+                    750, 840, 150, 270, 1050, 390, 240, 1050,
+                    300, 330, 345, 450, 90, 120, 150, 690, 540, 510, 120,
+                    450, 420, 420)
+```
+
+```{r}
+for (i in c(1:length(FPKMmultiplier))) {
+  data1[,i] <- data1[,i]*FPKMmultiplier[i]
+}
+```
+
+```{r}
+for (i in c(1:length(FPKMmultiplier))) {
+  data1[,i] <- log2(data1[,i]+1)
+}
+```
+
+```{r}
+data <- rbind(data, data1)
+```
+
+```{r}
+write.csv(data, file = "Data/Log2PathwayAlldata.csv")
+```
+
+
+```{r}
+datall <- read.csv("Data/Log2PathwayAlldata.csv")
+```
+
+```{r}
+datall <- arrange(datall, metastasis)
+```
+
+```{r}
+datall <- dplyr::select(datall, -c("X"))
+```
+
+```{r}
+metastasis <- datall$metastasis
+```
+
+```{r}
+matData <- data.matrix(dplyr::select(datall, -c("metastasis")), rownames.force = NA)
+```
+
+```{r}
+heatmap(matData, main="0->1->2|Healthy->PrimaryTumor->Metastasis", xlab="Genes", ylab = "Samples")
+```
+
+```{r}
+png(filename = "Data/heatmapnot01.png")
+heatmap(matData, main="0->1->2|Healthy->PrimaryTumor->Metastasis", xlab="Genes", ylab = "Samples")
+dev.off()
+```
+
+
+```{r}
+png(filename = "Data/heatmap01.png")
+heatmap(matData/(max(matData)), main="0->1->2|Healthy->PrimaryTumor->Metastasis", xlab="Genes", ylab = "Samples")
+dev.off()
+```
+
+

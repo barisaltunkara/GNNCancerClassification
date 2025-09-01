@@ -1,0 +1,123 @@
+---
+title: "BarisRNASeqProje"
+author: "BarisAltunkara"
+date: "2024-03-26"
+output: html_document
+---
+
+```{r, echo=FALSE, warning=FALSE}
+library(dplyr)
+library(tidyr)
+library(GEOquery)
+library(comprehenr)
+```
+
+```{r}
+data <- tibble(read.csv("Data/GSE131418_Consortium_prim_met_GE_probe_level.txt", header = T))
+```
+
+```{r}
+gene_symbols <- as.vector(data["Gene_Symbol"])[[1]]
+```
+
+```{r}
+gsub(gene_symbols, pattern="H_", replacement="")
+```
+
+
+```{r}
+gene_list <- c("IFNG$", "TGFB1$", "HIF1A$", "^IL6$", "CXCR4", "CXCL12", "^EGF$", "^EGFR$", "CSF1", "CSF1R", "CXCL16", "CXCR6", "CCR2", "CCL2$", "CXCR3", "CCR10", "CCL28", "ARNT$", "VEGFA", "EPO$", "^NOS2$", "LDHA$", "PDK1", "SLC2A1$", "BNIP3$", "IFNG$", "IL6R", "JAK1", "JAK2", "STAT1", "STAT3", "SOCS1", "SOCS3", "TGFBR1", "TGFBR2", "SMAD2", "SMAD3", "SMAD4", "SMAD7", "^GRB2", "SOS1", "KRAS$", "BRAF", "SMEK1", "CERK$", "PIK3CA", "AKT1$", "^MTOR$")
+```
+
+```{r}
+library(biomaRt)
+listEnsembl()
+```
+
+Gen ismi yerine ENSEMBL ID var ise bu alternatif yolu izle.
+```{r}
+ensembl <- useEnsembl(biomart = "genes")
+datasets <- listDatasets(ensembl)
+ensembl.conv <- useMart("ensembl", dataset = "hsapiens_gene_ensembl")
+attr <- listAttributes(ensembl.conv)
+filters <- listFilters(ensembl.conv)
+
+gene_symbols1 <- getBM(attributes = c("ensembl_gene_id", "external_gene_name"),
+      filters = "ensembl_gene_id",
+      values = gene_symbols,
+      mart = ensembl.conv)
+
+gene_symbols1 <- gene_symbols1[grep(paste(gene_list, collapse = "|"), gene_symbols1$external_gene_name),]
+data1 <- data[grep(paste(gene_symbols1$ensembl_gene_id, collapse = "|"), data$X),]
+data1$X <- gene_symbols1$external_gene_name
+```
+
+
+```{r}
+data <- data[grep(paste(gene_list, collapse = "|"), gene_symbols),]
+data
+```
+
+Verinin belirlenen X kolonuna göre gruplandırılması ve ortalama değerinin alınması için gerekli işlem.
+```{r}
+aggregate(test3[, 1:dim(test3)[2]-1], list(test3$X), mean)
+```
+
+
+```{r}
+gse <- getGEO(GEO = 'GSE131418', GSEMatrix = T)
+```
+
+```{r}
+metadata <- pData(phenoData(gse[[1]]))
+```
+
+```{r}
+metadata.subset <- select(metadata, c("metastasis:ch1"))[[1]]
+head(metadata.subset)
+metadata.logic <- to_vec(for(i in metadata.subset) if(i=="yes") 2 else 1)
+head(metadata.logic)
+```
+
+```{r}
+metadata.logic[metadata$`tissue:ch1`=="normal breast tissue"] <- 0
+metadata.logic
+```
+
+
+```{r}
+columnames <- metadata["description"][[1]]
+head(columnames)
+```
+
+```{r}
+newdata <- dplyr::select(data, c(2:dim(data)[2]))
+genes <- dplyr::select(data, c(1))[[1]]
+head(newdata)
+```
+
+```{r}
+all(colnames(newdata) %in% columnames)
+```
+
+```{r}
+all(colnames(newdata) == columnames)
+```
+
+```{r}
+tnewdata <- as.data.frame(t(newdata))
+head(tnewdata)
+```
+
+```{r}
+colnames(tnewdata) <- genes
+tnewdata$metastasis <- metadata.logic
+head(tnewdata)
+```
+
+```{r}
+write.csv(tnewdata, file = "Data/Transformed_GNN_GSE131418_MCC.csv")
+```
+
+
+
